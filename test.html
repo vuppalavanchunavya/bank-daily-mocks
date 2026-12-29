@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily bank mock test</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div id="start" class="hidden"><div class="topbar"><h1 id="sTitle"></h1><a href="index.html">All tests</a></div><div class="wrap" id="sBody"></div></div>
+
+<div id="exam" class="exam hidden">
+  <div class="topbar"><h1 id="examTitle"></h1><button class="btn" id="btnPause" style="color:var(--ink)">Pause</button><span class="timer" id="timer" role="timer">00:00</span></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="main" id="main">
+    <div class="pane dirpane" id="dirPane"></div>
+    <div class="pane qpane" id="qPane">
+      <div class="qhead"><b id="qNo"></b><span id="qMarks"></span></div>
+      <div class="qtext" id="qText"></div>
+      <div class="opts" id="opts"></div>
+      <div id="feedback" aria-live="polite"></div>
+      <div class="actions">
+        <button class="btn pur" id="btnMark">Mark for Review &amp; Next</button>
+        <button class="btn" id="btnClear">Clear Response</button>
+        <button class="btn" id="btnPrev">Previous</button>
+        <button class="btn pri" id="btnNext">Save &amp; Next</button>
+      </div>
+    </div>
+    <div class="pane palpane" id="palPane">
+      <button class="btn paltoggle" id="palToggle" style="width:100%;margin-bottom:10px">Show / hide question palette</button>
+      <div class="palbody">
+        <div class="legend">
+          <span><i class="sw" style="background:var(--green);border-color:var(--green)"></i><b id="cAn">0</b> Answered</span>
+          <span><i class="sw" style="background:var(--red);border-color:var(--red)"></i><b id="cNa">0</b> Not answered</span>
+          <span><i class="sw"></i><b id="cNv">0</b> Not visited</span>
+          <span><i class="sw" style="background:var(--purple);border-color:var(--purple);border-radius:50%"></i><b id="cMr">0</b> Marked</span>
+        </div>
+        <div class="palsec" id="palSec"></div><div class="pal" id="pal"></div>
+        <div class="submitbox"><button class="btn" id="btnSec" style="margin-bottom:8px">Next section</button><button class="btn grn" id="btnSubmit">Submit Test</button></div>
+      </div>
+    </div>
+    <div class="paused hidden" id="paused"><div><div class="big" id="pTime"></div><p>Paused. The clock has stopped and your answers are saved.</p><button class="btn pri" id="btnResume">Resume</button></div></div>
+  </div>
+</div>
+
+<div id="result" class="hidden"><div class="topbar"><h1 id="resTitle"></h1><a href="index.html">All tests</a></div><div class="wrap" id="resBody"></div></div>
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<script src="data/days.js"></script>
+<script src="assets/engine.js"></script>
+</body>
+</html>
