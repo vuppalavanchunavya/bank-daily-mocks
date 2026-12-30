@@ -12,7 +12,7 @@ const id = new URLSearchParams(location.search).get('t') || '';
 const RUN = 'bdm:run:' + id, HIST = 'bdm:hist';
 let M, Q = [], S = null, tick = null;
 
-if (!/^day-\d{2,3}-(prelims|mains)$/.test(id)) { location.replace('index.html'); return; }
+if (!/^day-\d{2,3}-(prelims|mains|drills)$/.test(id)) { location.replace('index.html'); return; }
 const sc = document.createElement('script'); sc.src = 'data/' + id + '.js';
 sc.onload = () => { M = window.MOCK; init(); };
 sc.onerror = () => { $('start').classList.remove('hidden'); $('sTitle').textContent = 'Test not found'; $('sBody').innerHTML = '<div class="card">This test is not available yet. <a href="index.html">See all tests</a>.</div>'; };
@@ -22,6 +22,8 @@ const show = x => ['start', 'exam', 'result'].forEach(k => $(k).classList.toggle
 const title = () => `Day ${M.day} · ${M.stage}`;
 const secQ = s => Q.filter(x => x.s === s);
 const per = x => M.sections[x.s].marks / M.sections[x.s].qs.length;
+const free = () => !!M.free;                                              // untimed topic practice: open sections, no negative marks
+const fine = x => free() ? 0 : per(x) / 4;
 const learn = () => S.mode === 'practice';
 
 function init(){
@@ -29,10 +31,11 @@ function init(){
   M.sections.forEach((sec, s) => sec.qs.forEach((q, n) => Q.push({ q, s, n, i: Q.length })));
   const saved = get(RUN, null), want = new URLSearchParams(location.search).get('mode');
   if (saved && saved.v === M.v && saved.ans.length === Q.length) { S = saved; S.paused = true; openExam(); return; }
-  if (want === 'practice' || want === 'exam') return begin(want);
+  if (want === 'practice' || want === 'exam') return begin(free() ? 'practice' : want);
   startScreen();
 }
 function startScreen(){
+  if (free()) return freeScreen();
   show('start'); $('sTitle').innerHTML = `${esc(title())}<span class="sub">${esc(M.exam)} pattern</span>`;
   const tm = M.sections.reduce((a, s) => a + s.sec, 0), mk = M.sections.reduce((a, s) => a + s.marks, 0);
   $('sBody').innerHTML = `<div class="card"><h2>${esc(M.exam)} ${esc(M.stage)}: ${Q.length} questions, ${mk} marks, ${fmt(tm)}</h2><p>${esc(M.note)}</p>
@@ -41,6 +44,14 @@ function startScreen(){
     <div class="modes"><button class="mode" id="mP"><b>Practice mode</b><div class="meta">See right or wrong at once, with the full explanation. The clock stops while you read it.</div><span class="go">Start practice</span></button>
     <button class="mode" id="mE"><b>Exam simulation</b><div class="meta">No answers or hints until you submit. You can change answers while the section is open.</div><span class="go">Start exam</span></button></div>`;
   $('mP').onclick = () => begin('practice'); $('mE').onclick = () => begin('exam');
+}
+function freeScreen(){
+  show('start'); $('sTitle').innerHTML = `${esc(title())}<span class="sub">Untimed, one topic at a time</span>`;
+  $('sBody').innerHTML = `<div class="card"><h2>${Q.length} questions, no time limit</h2><p>${esc(M.note)}</p>
+    <div class="tablewrap"><table class="pat"><tr><th>Section</th><th>Questions</th><th>Topics</th></tr>${M.sections.map(s => `<tr><td>${esc(s.name)}</td><td>${s.qs.length}</td><td>${esc([...new Set(s.qs.map(q => q.t))].join(', '))}</td></tr>`).join('')}</table></div>
+    <ul class="tight"><li>Every section is open. Move between them at any time.</li><li>You see right or wrong at once, with the full explanation. Wrong answers lose nothing.</li></ul></div>
+    <div class="modes"><button class="mode" id="mP"><b>Topic practice</b><div class="meta">Work slowly and learn the method. Your place is saved if you leave.</div><span class="go">Start</span></button></div>`;
+  $('mP').onclick = () => begin('practice');
 }
 function begin(mode){
   S = { v: M.v, mode, sec: 0, cur: 0, left: M.sections.map(s => s.sec), ans: Q.map(() => null), mark: Q.map(() => 0), vis: Q.map(() => 0), time: Q.map(() => 0), tried: {}, pauses: 0, paused: false };
@@ -59,18 +70,19 @@ const running = () => !S.paused && !(learn() && S.ans[S.cur] !== null);
 function onTick(){
   const now = Date.now(), dt = Math.max(0, now - S.last) / 1000; S.last = now; // never negative, even if the device clock is set back
   if (!running()) return;
+  if (free()) { S.time[S.cur] += dt; clock(); if (now - (S.savedAt || 0) > 1000) save(); return; }
   const use = Math.min(dt, S.left[S.sec]);
   S.left[S.sec] -= use; S.time[S.cur] += use; clock();
   if (S.left[S.sec] <= 0.001) { S.left[S.sec] = 0; closeModal(); return nextSection(true); }
   if (now - (S.savedAt || 0) > 1000) save();
 }
 function save(){ S.savedAt = Date.now(); put(RUN, S); }
-function clock(){ const t = Math.ceil(S.left[S.sec]); $('timer').textContent = fmt(t); $('timer').classList.toggle('low', t <= 60); }
+function clock(){ if (free()) { $('timer').textContent = 'No limit'; return; } const t = Math.ceil(S.left[S.sec]); $('timer').textContent = fmt(t); $('timer').classList.toggle('low', t <= 60); }
 function setPause(p, quiet){
   if (!quiet) { onTick(); if (!S) return; if (p) S.pauses++; }
   S.paused = p; S.last = Date.now();
   $('paused').classList.toggle('hidden', !p); $('btnPause').textContent = p ? 'Resume' : 'Pause';
-  $('pTime').textContent = fmt(Math.ceil(S.left[S.sec]));
+  $('pTime').textContent = free() ? 'Paused' : fmt(Math.ceil(S.left[S.sec]));
   ['dirPane', 'qPane', 'palPane'].forEach(k => { $(k).inert = p; $(k).style.visibility = p ? 'hidden' : ''; });
   clock(); save();
 }
@@ -78,8 +90,8 @@ $('btnPause').onclick = () => setPause(!S.paused);
 $('btnResume').onclick = () => setPause(false);
 
 const status = i => S.mark[i] ? (S.ans[i] === null ? 'mr' : 'ma') : S.ans[i] !== null ? 'an' : S.vis[i] ? 'na' : 'nv';
-function go(i){ onTickSafe(); S.cur = i; S.vis[i] = 1; S.last = Date.now(); render(); $('qPane').scrollTop = 0; save(); }
-function onTickSafe(){ if (tick && S.last) { const now = Date.now(); if (running()) { const u = Math.min(Math.max(0, now - S.last) / 1000, S.left[S.sec]); S.left[S.sec] -= u; S.time[S.cur] += u; } S.last = now; } }
+function go(i){ onTickSafe(); S.cur = i; S.sec = Q[i].s; S.vis[i] = 1; S.last = Date.now(); render(); $('qPane').scrollTop = 0; save(); }
+function onTickSafe(){ if (tick && S.last) { const now = Date.now(); if (running() && free()) S.time[S.cur] += Math.max(0, now - S.last) / 1000; else if (running()) { const u = Math.min(Math.max(0, now - S.last) / 1000, S.left[S.sec]); S.left[S.sec] -= u; S.time[S.cur] += u; } S.last = now; } }
 function render(){
   const x = Q[S.cur], q = x.q, set = q.set ? M.sets[q.set] : null, a = S.ans[S.cur], locked = learn() && a !== null;
   $('main').classList.toggle('nodir', !set);
@@ -89,7 +101,7 @@ function render(){
       $('dirPane').innerHTML = `<span class="tag">Q${ns[0]}–${ns[ns.length - 1]}</span><h3>${md(set.head)}</h3>${set.dir.map(p => `<p>${md(p)}</p>`).join('')}${set.chart ? chart(set.chart) : ''}`; }
   } else $('dirPane').dataset.set = '';
   $('qNo').textContent = `Question ${x.n + 1} of ${M.sections[x.s].qs.length}`;
-  $('qMarks').textContent = `+${num(per(x))} / −${num(per(x) / 4)}`;
+  $('qMarks').textContent = free() ? 'No negative marks' : `+${num(per(x))} / −${num(per(x) / 4)}`;
   $('qText').innerHTML = md(q.q);
   $('opts').innerHTML = q.o.map((o, k) => {
     const c = locked ? (k === q.a ? 'ok' : k === a ? 'bad' : '') : a === k ? 'sel' : '';
@@ -99,15 +111,16 @@ function render(){
   $('feedback').innerHTML = '';
   if (locked) {
     const ok = a === q.a;
-    $('feedback').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">${ok ? '✓ Correct' : `✗ Incorrect. The correct answer is ${L[q.a]}.`}<span>The clock is stopped while you read. It starts again on the next question.</span></div>` +
+    $('feedback').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">${ok ? '✓ Correct' : `✗ Incorrect. The correct answer is ${L[q.a]}.`}<span>${free() ? 'Read the method before you move on.' : 'The clock is stopped while you read. It starts again on the next question.'}</span></div>` +
       (ok ? `<details class="ex"><summary style="cursor:pointer;font-weight:600">Show the explanation and shortcut</summary>${explain(x, a)}</details>` : explain(x, a));
     wireTry($('feedback'));
   }
   $('btnPrev').disabled = x.n === 0;
   $('btnMark').textContent = S.mark[S.cur] ? 'Unmark' : 'Mark for Review & Next';
-  $('btnNext').textContent = x.n === M.sections[x.s].qs.length - 1 ? 'Save' : 'Save & Next';
+  $('btnNext').textContent = (free() ? S.cur === Q.length - 1 : x.n === M.sections[x.s].qs.length - 1) ? 'Save' : 'Save & Next';
   $('tabs').innerHTML = M.sections.map((s, k) => `<span class="tab ${k === S.sec ? 'on' : k < S.sec ? 'done' : ''}">${esc(s.short)}<span class="tt">${k < S.sec ? 'closed' : k > S.sec ? fmt(s.sec) : ''}</span></span>`).join('');
-  $('btnSec').classList.toggle('hidden', !learn() || S.sec === M.sections.length - 1);
+  if (free()) { $('tabs').innerHTML = M.sections.map((s, k) => `<button class="tab ${k === S.sec ? 'on' : ''}" data-s="${k}" aria-pressed="${k === S.sec}">${esc(s.short)}</button>`).join(''); $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { if (S.paused) return; const l = secQ(+b.dataset.s); go((l.find(y => S.ans[y.i] === null) || l[0]).i); }); }
+  $('btnSec').classList.toggle('hidden', free() || !learn() || S.sec === M.sections.length - 1);
   palette(); clock();
 }
 function palette(){
@@ -123,7 +136,7 @@ function pick(k){
   if (S.paused || (learn() && S.ans[S.cur] !== null)) return;
   onTickSafe(); S.ans[S.cur] = k; save(); render();
 }
-function step(){ const x = Q[S.cur], n = M.sections[x.s].qs.length; if (x.n < n - 1) go(S.cur + 1); else { render(); save(); } }
+function step(){ const x = Q[S.cur], n = M.sections[x.s].qs.length; if (x.n < n - 1 || free() && S.cur < Q.length - 1) go(S.cur + 1); else { render(); save(); } }
 $('btnNext').onclick = step;
 $('btnMark').onclick = () => { S.mark[S.cur] = S.mark[S.cur] ? 0 : 1; if (S.mark[S.cur]) step(); else { render(); save(); } };
 $('btnClear').onclick = () => { if (learn()) return; S.ans[S.cur] = null; save(); render(); };
@@ -136,7 +149,7 @@ function nextSection(auto){
 }
 $('btnSec').onclick = () => ask('Move to the next section?', `You can't come back to ${M.sections[S.sec].name} after this. Its remaining time is not carried over.`, 'Next section', () => nextSection(false));
 $('btnSubmit').onclick = () => {
-  const un = Q.filter(x => S.ans[x.i] === null).length, later = S.sec < M.sections.length - 1;
+  const un = Q.filter(x => S.ans[x.i] === null).length, later = !free() && S.sec < M.sections.length - 1;
   ask('Submit the whole test?', `${Q.length - un} answered, ${un} not answered.${later ? ' You still have sections you have not opened. They will count as not attempted.' : ''}`, 'Submit test', () => finish(false));
 };
 function ask(h, p, yes, fn){
@@ -187,7 +200,7 @@ function wireTry(root, done){
 function tally(list){
   const r = { n: list.length, c: 0, w: 0, u: 0, score: 0, neg: 0, max: 0, tm: 0 };
   list.forEach(x => { const a = S.ans[x.i], p = per(x); r.max += p; r.tm += S.time[x.i];
-    if (a === null) r.u++; else if (a === x.q.a) { r.c++; r.score += p; } else { r.w++; r.neg += p / 4; r.score -= p / 4; } });
+    if (a === null) r.u++; else if (a === x.q.a) { r.c++; r.score += p; } else { r.w++; r.neg += fine(x); r.score -= fine(x); } });
   return r;
 }
 const acc = r => r.c + r.w ? Math.round(100 * r.c / (r.c + r.w)) : null;
@@ -197,7 +210,7 @@ function finish(auto){
   onTickSafe(); clearInterval(tick); tick = null; localStorage.removeItem(RUN);
   const all = tally(Q), secs = M.sections.map((s, k) => ({ name: s.short, ...tally(secQ(k)) }));
   const tn = [...new Set(Q.map(x => x.q.t))], topics = tn.map(t => { const l = Q.filter(x => x.q.t === t); return { t, s: M.sections[l[0].s].short, target: l.reduce((a, x) => a + x.q.sec, 0), ...tally(l) }; });
-  const hist = get(HIST, []), before = hist.filter(h => h.stage === M.stage), prev = before[before.length - 1], other = hist.filter(h => h.stage !== M.stage).pop();
+  const hist = get(HIST, []), before = hist.filter(h => h.stage === M.stage), prev = before[before.length - 1], other = free() ? null : hist.filter(h => h.stage !== M.stage && ['Prelims', 'Mains'].includes(h.stage)).pop();
   // smoothed share of correct answers, so a one-question topic does not outrank a five-question one
   const rate = r => (r.c + 1) / (r.n + 2);
   const weak = topics.filter(r => r.c < r.n).sort((a, b) => rate(a) - rate(b) || b.n - a.n).slice(0, 3);
@@ -282,6 +295,7 @@ function solutions(s, f){
 /* ---------------- charts ---------------- */
 const HUE = ['#257de0', '#e8622c', '#1e9e78', '#a66a00', '#8b5bd6'];
 function chart(c){
+  if (Array.isArray(c)) return c.map(chart).join('');
   const t = `<div class="ct">${md(c.title)}</div>`;
   if (c.type === 'table') return `<div class="chart">${t}${diagram({ type: 'table', head: c.head, rows: c.rows })}</div>`;
   if (c.type === 'pie') {
@@ -291,6 +305,24 @@ function chart(c){
       const [x, y] = pt(m, R + 14).split(','), an = Math.abs(Math.cos(m)) < .25 ? 'middle' : Math.cos(m) > 0 ? 'start' : 'end';
       s += `<text x="${x}" y="${+y + 4}" text-anchor="${an}" font-size="13" fill="#1c2430">${esc(n)} <tspan font-weight="700">${v}%</tspan></text>`; a = b; });
     return `<div class="chart">${t}<svg viewBox="0 0 380 300" width="380" role="img" aria-label="${esc(c.title + ': ' + c.parts.map(p => p[0] + ' ' + p[1] + '%').join(', '))}">${s}</svg></div>`;
+  }
+  if (c.type === 'bar' || c.type === 'line') {
+    // exam-style figure: every value is printed, because the reader has to calculate with it
+    const W = 460, H = 280, l = 44, b = 236, top = 34, n = c.cats.length, m = c.series.length, max = c.max, w = (W - l - 10) / n, y = v => b - v / max * (b - top), X = i => l + w * (i + .5);
+    let s = '';
+    for (let v = 0; v <= max; v += c.step) s += `<line x1="${l}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? '#e4e2d8' : '#9aa3af'}"/><text x="${l - 7}" y="${y(v) + 4}" text-anchor="end" font-size="11.5" fill="#5b6675">${v}</text>`;
+    c.cats.forEach((k, i) => { s += `<text x="${X(i)}" y="${b + 18}" text-anchor="middle" font-size="12.5" fill="#1c2430">${esc(k)}</text>`; });
+    const lab = (x, yy, v) => `<text x="${x}" y="${yy}" text-anchor="middle" font-size="12" font-weight="700" fill="#1c2430" stroke="#fffdf6" stroke-width="3" paint-order="stroke">${v}</text>`;
+    if (c.type === 'bar') { const bw = Math.min(24, w / (m + 1));
+      c.series.forEach(([name, vals], j) => vals.forEach((v, i) => { const x = X(i) + (j - m / 2) * (bw + 2) + 1, r = Math.min(4, b - y(v));
+        s += `<path d="M${x},${b} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + bw - r} Q${x + bw},${y(v)} ${x + bw},${y(v) + r} V${b} Z" fill="${HUE[j]}"><title>${esc(name)}, ${esc(c.cats[i])}: ${v}</title></path>` + lab(x + bw / 2, y(v) - 5, v); }));
+    } else {
+      c.series.forEach(([name, vals], j) => { s += `<polyline points="${vals.map((v, i) => X(i) + ',' + y(v)).join(' ')}" fill="none" stroke="${HUE[j]}" stroke-width="2"/>`; });
+      c.series.forEach(([name, vals], j) => vals.forEach((v, i) => { const above = c.series.every(z => z[1][i] <= v); // the higher point is labelled above, the lower one below
+        s += `<circle cx="${X(i)}" cy="${y(v)}" r="5" fill="${HUE[j]}" stroke="#fffdf6" stroke-width="2"><title>${esc(name)}, ${esc(c.cats[i])}: ${v}</title></circle>` + lab(X(i), y(v) + (above ? -10 : 19), v); }));
+    }
+    const key = m > 1 ? `<div class="key">${c.series.map(([name], j) => `<span><i style="background:${HUE[j]}"></i>${esc(name)}</span>`).join('')}</div>` : '';
+    return `<div class="chart">${t}${key}<svg viewBox="0 0 ${W} ${H - 20}" width="${W}" role="img" aria-label="${esc(c.title + '. ' + c.series.map(([name, v]) => name + ': ' + v.map((z, i) => c.cats[i] + ' ' + z).join(', ')).join('. '))}">${s}</svg></div>`;
   }
   return '';
 }

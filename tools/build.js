@@ -29,7 +29,7 @@ for (const f of fs.readdirSync(path.join(root, 'src')).filter(f => /^day-\d+\.js
   m.sections.forEach(s => s.qs.forEach(q => { if (/^[\d, ?]+$/.test(q.p.q)) q.p.q = 'Find the missing number: ' + q.p.q; }));
   m.v = crypto.createHash('md5').update(JSON.stringify(m)).digest('hex').slice(0, 8);
   fs.writeFileSync(path.join(root, 'data', m.id + '.js'), 'window.MOCK = ' + JSON.stringify(m) + ';\n');
-  days.push({ id: m.id, day: m.day, exam: m.exam, stage: m.stage, sections: m.sections.map(s => ({ name: s.name, q: s.qs.length, marks: s.marks, sec: s.sec })) });
+  days.push({ id: m.id, day: m.day, exam: m.exam, stage: m.stage, ...(m.free ? { free: true } : {}), sections: m.sections.map(s => ({ name: s.name, q: s.qs.length, marks: s.marks, sec: s.sec })) });
 }
 fs.writeFileSync(path.join(root, 'data', 'days.js'), 'window.DAYS = ' + JSON.stringify(days, null, 1) + ';\n');
 console.log(days.map(d => d.id + ': ' + d.sections.map(s => s.q).join('+')).join('\n'));

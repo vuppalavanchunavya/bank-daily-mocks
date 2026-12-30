@@ -192,3 +192,6 @@ textarea.rep{width:100%;height:150px;font:13px/1.45 Consolas,monospace;border:1p
 @media print{
   body{background:#fff}.topbar,.noprint,.card:not(.sheet){display:none!important}.card.sheet{border:none;padding:0}
 }
+.chart .key{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:13px;margin-bottom:4px}
+.chart .key span{display:inline-flex;align-items:center;gap:6px}.chart .key i{width:12px;height:12px;border-radius:3px}
+button.tab{cursor:pointer}

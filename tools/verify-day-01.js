@@ -1,8 +1,7 @@
 // Day 1: answers worked out again from the question data, not from the key.
-const { P, solve } = require('./puzzles-01');
+const { P } = require('./puzzles-01'), { CON, SH, norm, ineq, syl, walk, roots, rel, num, calc } = require('./solvers');
 module.exports = (tests, bad) => {
   const [pre, main] = tests, sec = (m, s) => m.sections.find(x => x.short === s).qs; let n = 0;
-  const norm = s => String(typeof s === 'number' ? +s.toFixed(6) : s).replace(/[₹,°%]/g, '').replace('−', '-').replace(/\s*(days?|years|seconds|km\/h|litres|m)$/, '').trim();
   const is = (q, v, w) => { n++; if (norm(q.o[q.a]) !== norm(v)) bad.push(`${w}: key "${q.o[q.a]}" but solved "${v}"`); };
   const pr = (q, v, w) => { n++; if (norm(q.p.a) !== norm(v)) bad.push(`${w} practice: "${q.p.a}" but solved "${v}"`); };
   const near = x => Math.round(x * 100) / 100, gcd = (a, b) => b ? gcd(b, a % b) : a, rat = (a, b) => `${a / gcd(a, b)} : ${b / gcd(a, b)}`, sum = a => a.reduce((x, y) => x + y, 0);
@@ -21,8 +20,6 @@ module.exports = (tests, bad) => {
     sum(c(tb, 1)), (D[1] - A[0]) / A[0] * 100, rat(sum(A), sum(D)), sum(A) / 3, Math.abs(B[1] + C[1] - A[0] - D[0]),
     near(600 * .7 * 3 / 7), 800 * .15, 40 * 3 / 8, 300 * .7, rat(45, 30), 750 / 1.25, 400 * 1.35, 25 * 6 - 22 * 5, 2400 * 7 / 12, near(1 / (1 / 10 + 1 / 15)), 200 / 20, 4000 * .35, (22 - 14) / 2, (52 - 10) * 4 / 7, near(1000 * .81)]);
   /* ---- quant, mains ---- */
-  const roots = (b, c2) => { const d = Math.sqrt(b * b - 4 * c2); return [(-b + d) / 2, (-b - d) / 2]; };
-  const rel = (x, y) => { const s = new Set(x.flatMap(a => y.map(b => Math.sign(a - b)))), h = (...z) => [...s].every(k => z.includes(k)); return h(1) ? 'x > y' : h(-1) ? 'x < y' : h(0) ? 'eq' : h(1, 0) ? 'x ≥ y' : h(-1, 0) ? 'x ≤ y' : 'none'; };
   const NR = 'x = y, or the relation cannot be established', pie = Object.fromEntries(main.sets.pie.chart.parts), I = 60000; if (sum(Object.values(pie)) !== 100) bad.push('pie does not add to 100');
   const near5 = x => Math.round(x), sold = { P: .75 * 400, Q: 300, R: 200, S: .64 * 500 }, stock = { P: 400, Q: 300 / .6, R: 250, S: 500 }, un = k => stock[k] - sold[k];
   const wrongOf = (a, f) => { for (let i = 0; i < a.length; i++) { for (const s0 of [a[0], a[1] / f]) { const t = a.map((_, j) => s0 * f ** j), d = a.filter((z, j) => z !== t[j]); if (d.length === 1) return d[0]; } } };
@@ -36,14 +33,6 @@ module.exports = (tests, bad) => {
   // the last series term given in the question must fit too: 256 -> 1285
   if (256 * 5 + 5 !== 1285 || 184 * 5 + 5 !== 925) bad.push('series end');
   /* ---- reasoning ---- */
-  const CON = ['Only conclusion I follows', 'Only conclusion II follows', 'Either conclusion I or conclusion II follows', 'Neither conclusion I nor conclusion II follows', 'Both conclusions I and II follow'], SH = ['I only', 'II only', 'Either', 'Neither', 'Both'];
-  const verdict = models => { const a = models.every(m => m[0]), b = models.every(m => m[1]); return a && b ? 4 : a ? 0 : b ? 1 : models.every(m => m[0] !== m[1]) ? 2 : 3; };
-  const ineq = (st, c1, c2) => { const ops = { '>': (a, b) => a > b, '<': (a, b) => a < b, '=': (a, b) => a === b, '≥': (a, b) => a >= b, '≤': (a, b) => a <= b }, t = st.split(' '), v = t.filter((_, i) => i % 2 === 0), out = [];
-    const f = (c, m) => { const [a, o, b] = c.split(' '); return ops[o](m[a], m[b]); };
-    for (let k = 0; k < 5 ** v.length; k++) { const m = {}; v.forEach((x, i) => m[x] = Math.floor(k / 5 ** i) % 5); if (v.slice(1).every((x, i) => ops[t[2 * i + 1]](m[v[i]], m[x]))) out.push([f(c1, m), f(c2, m)]); } return verdict(out); };
-  const syl = (st, c1, c2) => { // sets as unions of the 7 regions of three circles; every set has members
-    const out = [], ok = (s, mask) => { const [k, a, b] = s, R = [1, 2, 3, 4, 5, 6, 7].filter(r => mask >> r & 1), A2 = R.filter(r => r & a), AB = A2.filter(r => r & b); return k === 'All' ? AB.length === A2.length : k === 'No' ? !AB.length : k === 'Some' ? AB.length > 0 : AB.length < A2.length; };
-    for (let mask = 2; mask < 256; mask += 2) { if ([1, 2, 4].every(b => [1, 2, 3, 4, 5, 6, 7].some(r => mask >> r & 1 && r & b)) && st.every(s => ok(s, mask))) out.push([ok(c1, mask), ok(c2, mask)]); } return verdict(out); };
   const S = [...'5K#2R8@M3T%7B4$L9E'], at = i => S[i - 1] || '', kind = x => /\d/.test(x) ? 'd' : /[A-Z]/.test(x) ? 'l' : x ? 's' : '', cnt = f => S.filter((_, i) => f(i)).length, W = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
   if (pre.sets.series.dir[0].replace(/[* ]/g, '') !== S.join('')) bad.push('series text differs');
   const pairs = w => { let k = 0; for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) if (j - i === Math.abs(w.charCodeAt(i) - w.charCodeAt(j))) k++; return k; };
@@ -52,7 +41,6 @@ module.exports = (tests, bad) => {
   for (const w of new Set(sent.flatMap(s => s[0]))) { const c2 = [...new Set(sent.flatMap(s => s[1]))].filter(z => sent.every(s => s[0].includes(w) === s[1].includes(z))); if (c2.length !== 1) bad.push('code for ' + w + ' is not unique'); code[w] = c2[0]; }
   code.trees = 'zu xe ki'.split(' ').find(z => ![code.save, code.today].includes(z));
   const bag = (q, words, w) => { const want = words.map(x => code[x]).sort().join(' '), fit = q.o.filter(o => o.split(' ').sort().join(' ') === want); n++; if (fit.length !== 1 || fit[0] !== q.o[q.a]) bad.push(w + ': code'); };
-  const walk = (s, face) => { let x = 0, y = 0, d = 'NESW'.indexOf(face); for (const z of s.split(' ')) { if (z === 'R') d = (d + 1) % 4; else if (z === 'L') d = (d + 3) % 4; else { x += [0, 1, 0, -1][d] * z; y += [1, 0, -1, 0][d] * z; } } return { x, y, d: Math.hypot(x, y), t: ((y > 0 ? 'north' : y < 0 ? 'south' : '') + (x && y ? '-' : '') + (x > 0 ? 'east' : x < 0 ? 'west' : '')) }; };
   const cap = s => s[0].toUpperCase() + s.slice(1), one = k => { const r = P[k](); if (r.length !== 1) bad.push(`${k} puzzle has ${r.length} solutions`); return r[0]; };
   const F = one('floor'), G = one('row'), Y = one('days'), Mo = one('months'), Rw = one('rows'), dn = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], mn = ['January', 'February', 'March', 'April', 'May', 'June'], pos = (a, x) => a.indexOf(x) + 1, btw = (a, x, y) => Math.abs(pos(a, x) - pos(a, y)) - 1, wk = walk('10 R 6 R 10', 'N');
   // diagrams must show the solved arrangement
@@ -86,8 +74,6 @@ module.exports = (tests, bad) => {
   { const L = sec(main, 'Reasoning')[14], fit = L.o.filter(o => { const [p, m, c2] = o.split(' – '); return Mo[mn.indexOf(m)] === p + '-' + c2; }); n++; if (fit.length !== 1) bad.push('combination'); }
   /* ---- solve again from the printed wording ---- */
   const txt = (q, w, want, got) => { n++; if (got !== want) bad.push(w + ' printed text gives ' + got + ', key is ' + want); };
-  const num = v => { const f = { '½': .5, '¾': .75, '¼': .25 }; return String(v).replace(/(\d*)([½¾¼])/g, (_, a, b) => +(a || 0) + f[b]); };
-  const calc = e => Function('return ' + num(e).replace(/(\d+(?:\.\d+)?)% of (\d+(?:\.\d+)?)/g, '($1/100*$2)').replace(/ of /g, '*').replace(/√(\d+(?:\.\d+)?)/g, 'Math.sqrt($1)').replace(/²/g, '**2').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/'))();
   for (const m of tests) m.sections.forEach(sc => sc.qs.forEach((q, i) => { const w = m.id + ' ' + sc.short + ' Q' + (i + 1);
     for (const [t, key, opts] of [[q.q, q.o[q.a], q.o], [q.p.q, q.p.a, null]]) {
       if (q.t === 'Simplification & approximation' && t.includes('= ?') || q.t === 'Simplification & approximation' && t.includes('+ ? =')) { // substitute the key for "?"
